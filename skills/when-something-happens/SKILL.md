@@ -15,7 +15,7 @@ Webhook, endpoint, URL, signing secret, signature, header, event name, subscript
 
 1. Work out the trigger from the map below. Ask one plain question only if two rows fit and the answer changes what happens.
 2. Make your own automation (a routine, scheduled task or whatever your platform calls it) that runs the recruiter's steps. Give it a public HTTPS address that receives JSON POSTs.
-3. Call `create_webhook` with that address and only the event names this instruction needs. Never `["*"]`. For a date ("3 days before", "the day before", "a week out") pass days_before, e.g. [3]. Never set up a schedule of your own to check dates: Lovelio sends dated events each morning, on the agency's clock.
+3. Call `create_webhook` with that address and only the event names this instruction needs. Never `["*"]`. For a date ("3 days before", "the day before", "a week out") pass days_before, e.g. [3]. For "if nothing happens in X days" pass days_after, e.g. [2]. Never set up a schedule of your own to check dates or silence: Lovelio sends dated and quiet events each morning, on the agency's clock.
 4. Store the `whsec_` secret from the response in the automation's own secret store at once. It is shown once. Never print it, never write it into chat, never keep it in a file after loading it.
 5. Set the automation's signature check to the `Lovelio-Signature` header (format `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`, keyed with the secret). Reject anything older than five minutes. Treat the event_id field as the deduplication key: the same event can arrive twice.
 6. Call `test_webhook`. Success is `data.success` true with a 2xx response code. If it fails, fix your side and test again. Only tell the recruiter it failed if you cannot fix it, and then say "I could not switch that on yet" and why in plain words.
@@ -57,6 +57,22 @@ A consultant's connection only hears about records that consultant can open in L
 | a form or questionnaire is filled in | `form_instance.completed` |
 | a call recording and transcript are ready | `call.ready` |
 | someone adds a note | `note.created` |
+| a client opens a candidate I sent | `submission.viewed` |
+| a client contact moves company or gets promoted | `client_contact.moved` |
+| a candidate changes job, gets promoted, is open to work | `candidate.signal` |
+| a client posts a new job on their careers page, a new lead | `job_lead.found` |
+| new people match my saved search | `saved_search.matched` |
+| Lovelio finds people we know for a job | `job.matches_found` |
+| someone we sent looks to have been hired direct, a lost fee | `lost_fee.suspected` |
+| a candidate asks to move an interview | `interview.change_requested` |
+| a candidate doesn't turn up to an interview | `interview.outcome_recorded` where the new outcome is No Show |
+| references are back, a reference red flag | `reference.summary_ready` (has_concerns is true when something is off) |
+| one of my reminders is due | `reminder.due` |
+| a client hasn't answered a submission in X days, chase it | `submission.no_response` with days_after [X] (default 2) |
+| no interview feedback by the next day | `interview.feedback_due` (default 1 day) |
+| a candidate has sat in a stage for X days | `application.stalled` with days_after [X] (default 7) |
+| a job has had no new candidates for X days | `job.quiet` with days_after [X] (default 5) |
+| a float was opened but not answered in X days | `spec.no_response` with days_after [X] (default 3) |
 | X days before a candidate starts, on their first day | `placement.starting` with days_before [X] (0 or left out is the day itself) |
 | a placement's anniversary, a year in the job | `placement.anniversary` |
 | before a contract ends | `placement.contract_ending` with days_before |
@@ -77,6 +93,6 @@ A consultant's connection only hears about records that consultant can open in L
 
 - "Stop telling me about X": `update_webhook` without that event, or `delete_webhook` when nothing is left. Turn off your automation too.
 - "Pause it": `update_webhook` with `status: "paused"`.
-- "Make it a week before instead": `update_webhook` with the new days_before.
+- "Make it a week before instead": `update_webhook` with the new days_before (days_after for a "no answer in X days" instruction).
 - "What have you got running?": `list_webhooks`, then answer with the instructions in their words, never the addresses.
 - If an instruction stops working, check `list_webhook_deliveries` first. Fix it yourself where you can.
