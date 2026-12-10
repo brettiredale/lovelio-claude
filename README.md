@@ -7,7 +7,7 @@ Lovelio is the ATS for recruitment agencies. This plugin connects Claude or Grok
 ## What is in it
 
 - **Connector**: the Lovelio MCP server for your region, signed in with OAuth. Your assistant acts as you, with your Lovelio permissions, and every change shows in the activity log like any change you make in the app.
-- **Skills**: four recruiter workflows. `find-candidates`, `work-a-job`, `submit-candidates` and `log-a-placement`.
+- **Skills**: five recruiter workflows. `find-candidates`, `work-a-job`, `submit-candidates`, `log-a-placement`, and `when-something-happens` for standing instructions like "when a placement is made, draft the client thank-you".
 
 ## Set up
 
