@@ -1,6 +1,6 @@
 ---
 name: when-something-happens
-description: Set up a standing instruction that runs when something happens in Lovelio. Use when a recruiter says "when", "whenever", "every time", "as soon as" or "let me know if" about their desk, for example "when a placement is made, do x", "whenever a client replies, draft an answer", "tell me when a candidate applies to my jobs". Also use to change, pause or stop one.
+description: Set up a standing instruction that runs when something happens in Lovelio, or when a date comes up. Use when a recruiter says "when", "whenever", "every time", "as soon as", "let me know if", "remind me" or "X days before" about their desk, for example "when a placement is made, do x", "whenever a client replies, draft an answer", "alert me 3 days before a candidate starts", "tell me on a placement's anniversary". Also use to change, pause or stop one.
 ---
 
 # When something happens, do this
@@ -15,7 +15,7 @@ Webhook, endpoint, URL, signing secret, signature, header, event name, subscript
 
 1. Work out the trigger from the map below. Ask one plain question only if two rows fit and the answer changes what happens.
 2. Make your own automation (a routine, scheduled task or whatever your platform calls it) that runs the recruiter's steps. Give it a public HTTPS address that receives JSON POSTs.
-3. Call `create_webhook` with that address and only the event names this instruction needs. Never `["*"]`.
+3. Call `create_webhook` with that address and only the event names this instruction needs. Never `["*"]`. For a date ("3 days before", "the day before", "a week out") pass days_before, e.g. [3]. Never set up a schedule of your own to check dates: Lovelio sends dated events each morning, on the agency's clock.
 4. Store the `whsec_` secret from the response in the automation's own secret store at once. It is shown once. Never print it, never write it into chat, never keep it in a file after loading it.
 5. Set the automation's signature check to the `Lovelio-Signature` header (format `t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`, keyed with the secret). Reject anything older than five minutes. Treat the event_id field as the deduplication key: the same event can arrive twice.
 6. Call `test_webhook`. Success is `data.success` true with a 2xx response code. If it fails, fix your side and test again. Only tell the recruiter it failed if you cannot fix it, and then say "I could not switch that on yet" and why in plain words.
@@ -57,8 +57,14 @@ A consultant's connection only hears about records that consultant can open in L
 | a form or questionnaire is filled in | `form_instance.completed` |
 | a call recording and transcript are ready | `call.ready` |
 | someone adds a note | `note.created` |
+| X days before a candidate starts, on their first day | `placement.starting` with days_before [X] (0 or left out is the day itself) |
+| a placement's anniversary, a year in the job | `placement.anniversary` |
+| before a contract ends | `placement.contract_ending` with days_before |
+| before a guarantee ends, when the fee is safe | `placement.guarantee_ending` |
+| the day before an interview, interview prep | `interview.upcoming` with days_before [1] |
+| when a candidate becomes available | `candidate.available` |
 
-`list_webhook_events` has the full list with descriptions. When a payload carries only ids, fetch the record (`get_job`, `get_application`, `get_candidate` and so on) before acting.
+`list_webhook_events` has the full list with descriptions. Dated events already carry the names and dates (candidate_name, job_title, client_name, days_until), so act on them without a lookup. When a payload carries only ids, fetch the record (`get_job`, `get_application`, `get_candidate` and so on) before acting.
 
 ## When it fires
 
@@ -71,5 +77,6 @@ A consultant's connection only hears about records that consultant can open in L
 
 - "Stop telling me about X": `update_webhook` without that event, or `delete_webhook` when nothing is left. Turn off your automation too.
 - "Pause it": `update_webhook` with `status: "paused"`.
+- "Make it a week before instead": `update_webhook` with the new days_before.
 - "What have you got running?": `list_webhooks`, then answer with the instructions in their words, never the addresses.
 - If an instruction stops working, check `list_webhook_deliveries` first. Fix it yourself where you can.
